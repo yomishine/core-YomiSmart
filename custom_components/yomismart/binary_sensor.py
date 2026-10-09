@@ -40,7 +40,12 @@ async def async_setup_entry(
         entities: list[BinarySensorEntity] = []
         for sn in new_sns:
             device = coordinator.data[sn]
-            if device.device_type == "power_cut":
+            if device.device_type == "SP01":
+                entities.extend((
+                    YomiSmartPumpAlertSensor(coordinator, device),
+                    YomiSmartConnectivitySensor(coordinator, device),
+                ))
+            elif device.device_type == "power_cut":
                 entities.append(YomiSmartConnectivitySensor(coordinator, device))
             else:
                 entities.extend(
@@ -52,6 +57,15 @@ async def async_setup_entry(
         known_sns.update(new_sns)
         if entities:
             async_add_entities(entities)
+
+    for sn, device in coordinator.data.items():
+        if device.device_type == "SP01":
+            for suffix in ("pump_running",):
+                entity_id = entity_registry.async_get_entity_id(
+                    "binary_sensor", DOMAIN, f"{sn}_{suffix}"
+                )
+                if entity_id:
+                    entity_registry.async_remove(entity_id)
 
     add_new_entities()
     entry.async_on_unload(coordinator.async_add_listener(add_new_entities))
@@ -88,6 +102,50 @@ class YomiSmartBinarySensor(
     @override
     def available(self) -> bool:
         return self.coordinator.last_update_success and self.device is not None
+
+
+class YomiSmartPumpBinarySensor(YomiSmartBinarySensor):
+    """Pump state is unavailable when the device is offline."""
+
+    @property
+    @override
+    def available(self) -> bool:
+        return super().available and self.device.state.get("online") is True
+
+
+class YomiSmartPumpRunningSensor(YomiSmartPumpBinarySensor):
+    _attr_name = "Pump running"
+
+    def __init__(self, coordinator: YomiSmartUpdateCoordinator, device: YomiSmartDevice) -> None:
+        super().__init__(coordinator, device, "pump_running")
+
+    @property
+    @override
+    def available(self) -> bool:
+        return super().available and str(self.device.state.get("pumpState", "")).upper() in {"IDLE", "RUNNING", "STARTING", "STOPPING"}
+
+    @property
+    @override
+    def is_on(self) -> bool:
+        return str(self.device.state.get("pumpState", "")).upper() in {"RUNNING", "STARTING", "STOPPING"}
+
+
+class YomiSmartPumpAlertSensor(YomiSmartPumpBinarySensor):
+    _attr_name = "Pump alert"
+    _attr_device_class = BinarySensorDeviceClass.PROBLEM
+
+    def __init__(self, coordinator: YomiSmartUpdateCoordinator, device: YomiSmartDevice) -> None:
+        super().__init__(coordinator, device, "pump_alert")
+
+    @property
+    @override
+    def available(self) -> bool:
+        return super().available and isinstance(self.device.state.get("hasActivePumpAlert"), bool)
+
+    @property
+    @override
+    def is_on(self) -> bool:
+        return self.device.state.get("hasActivePumpAlert") is True
 
 
 class YomiSmartAlarmSensor(YomiSmartBinarySensor):

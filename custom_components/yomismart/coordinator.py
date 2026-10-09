@@ -58,6 +58,9 @@ class YomiSmartUpdateCoordinator(
                     err,
                 )
                 devices = dict(self.data)
+                for device in devices.values():
+                    if device.device_type == "SP01":
+                        device.state["online"] = False
             else:
                 raise UpdateFailed(
                     f"Error communicating with YomiSmart: {err}"
@@ -85,13 +88,15 @@ class YomiSmartUpdateCoordinator(
                     "sensor",
                     (
                         "washer_state",
+                        "pump_state",
+                        "active_alerts",
                         "volume",
                         "alarm_delay",
                         "current_power",
                         "peak_power",
                     ),
                 ),
-                ("binary_sensor", ("completion_alarm", "connectivity")),
+                ("binary_sensor", ("completion_alarm", "connectivity", "pump_running", "pump_alert")),
                 ("sensor", ("power_status",)),
                 ("switch", ("status_light",)),
                 ("button", ("cancel_alarm",)),

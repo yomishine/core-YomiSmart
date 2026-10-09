@@ -4,6 +4,8 @@
   },
   "entity": {
     "binary_sensor": {
+      "pump_running": {"default": "mdi:water-pump"},
+      "pump_alert": {"default": "mdi:alert-circle-outline", "state": {"on": "mdi:alert-circle"}},
       "washer_state": {
         "default": "mdi:washing-machine",
         "state": {

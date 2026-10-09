@@ -1,6 +1,6 @@
 # YomiSmart for Home Assistant
 
-Monitor your YomiSmart laundry and power devices in Home Assistant. After you link your YomiSmart account, Home Assistant automatically discovers the supported devices associated with that account and keeps their status up to date.
+Monitor your YomiSmart washing machine, power cut, and sump pump devices in Home Assistant. After you link your YomiSmart account, Home Assistant automatically discovers the supported devices associated with that account and keeps their status up to date.
 
 ## Installation
 
@@ -88,13 +88,25 @@ A power cut monitor can provide:
 - **Status light** — turns the device status light on or off when your account has control permission.
 - **Cancel alarm** — stops an active alarm when your account has alarm-control permission.
 
+### Sump Pump Monitor (SP01)
+
+A sump pump monitor provides:
+
+- **Connectivity** — indicates whether the device is online.
+- **Pump state** — shows `idle` or `running`.
+- **Pump alert** — indicates whether the YomiSmart service reports an active alert; it is not inferred from the device's local alarm sound.
+- **Current power** — shows the latest reading in watts.
+- **Cancel alarm** — stops the device's local alarm when your account has alarm-control permission.
+
+When the device is offline, pump state, pump alert, and current power are unavailable, while connectivity shows offline. The integration does not present cached readings as current data. Sump pump data currently comes from the cloud; local network fallback is not supported. Older installations may have duplicate entities such as Pump running or Active alerts, but these are not part of the current sump pump entity set.
+
 Some entity names may include the device name assigned in the YomiSmart app.
 
 <!-- IMAGE PLACEHOLDER: YomiSmart device and entity list in Home Assistant -->
 
 ## Use YomiSmart in automations
 
-You can use YomiSmart entity state changes as automation triggers. For example, an automation can send a notification when **Washer state** changes to `completed`, or alert you when **Power status** changes to `Power cut`.
+You can use YomiSmart entity state changes as automation triggers. For example, an automation can send a notification when **Washer state** changes to `completed`, alert you when **Power status** changes to `Power cut`, or notify you when **Pump alert** turns on.
 
 When creating an automation, select the relevant YomiSmart device or entity and choose the state you want Home Assistant to monitor.
 

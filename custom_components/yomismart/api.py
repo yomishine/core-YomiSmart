@@ -44,7 +44,7 @@ class YomiSmartDevice:
         return cls(
             sn=str(value.get("sn", "")),
             name=str(value.get("name") or "Washing Machine"),
-            device_type=str(value.get("deviceType", "")),
+            device_type="SP01" if str(value.get("deviceType", "")).upper() == "SP01" else str(value.get("deviceType", "")),
             role=str(value.get("role", "")),
             permissions=dict(value.get("permissions") or {}),
             state=dict(value.get("state") or {}),
@@ -130,7 +130,7 @@ class YomiSmartAPI:
         result = {
             device.sn: device
             for device in devices
-            if device.sn and device.device_type in {"washing_machine", "power_cut"}
+            if device.sn and device.device_type in {"washing_machine", "power_cut", "SP01"}
         }
         washer_devices = {
             sn: device
@@ -157,6 +157,7 @@ class YomiSmartAPI:
             for sn, device in devices.items()
             if device.device_type == "washing_machine"
         }
+        # SP01 暂不通过局域网推断活动异常；权威数据只来自服务端。
         local_washer_powers = await asyncio.gather(
             *(self.local_washer_power(device.sn) for device in washer_devices.values()),
             return_exceptions=True,
@@ -434,6 +435,10 @@ class YomiSmartAPI:
 
     async def cancel_alarm_for_device(self, device: YomiSmartDevice) -> None:
         """Prefer the same-LAN cancel endpoint, then fall back to cloud."""
+        if device.device_type == "SP01":
+            # 水泵局域网目前未提供取消报警接口。
+            await self.cancel_alarm(device.sn)
+            return
         if await self.local_cancel_alarm(device.sn, device.device_type):
             device.state["alarmActive"] = False
             device.state["localAlarmAvailable"] = True

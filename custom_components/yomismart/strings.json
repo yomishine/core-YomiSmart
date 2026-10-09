@@ -27,9 +27,15 @@
   },
   "entity": {
     "binary_sensor": {
+      "pump_running": {"name": "Pump running"},
+      "pump_alert": {"name": "Pump alert"},
       "wash_cycle": {
         "name": "Washer state"
       }
+    },
+    "sensor": {
+      "pump_state": {"name": "Pump state"},
+      "active_alerts": {"name": "Active alerts"}
     }
   }
 }

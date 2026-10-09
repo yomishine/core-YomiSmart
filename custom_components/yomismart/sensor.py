@@ -20,6 +20,7 @@ from .coordinator import YomiSmartConfigEntry, YomiSmartUpdateCoordinator
 
 WASHER_STATES = ["idle", "running", "ending", "completed"]
 POWER_STATES = ["Power cut", "Power restored"]
+PUMP_STATES = ["idle", "running"]
 
 
 async def async_setup_entry(
@@ -47,6 +48,11 @@ async def async_setup_entry(
                 entities.append(
                     YomiSmartPowerStatusSensor(coordinator, device)
                 )
+            elif device.device_type == "SP01":
+                entities.extend((
+                    YomiSmartPumpStateSensor(coordinator, device),
+                    YomiSmartPowerSensor(coordinator, device, "current_power", "Current power", "currentPowerW"),
+                ))
             else:
                 entities.extend(
                     (
@@ -81,6 +87,24 @@ async def async_setup_entry(
         known_sns.update(new_sns)
         if entities:
             async_add_entities(entities)
+
+    for sn, device in coordinator.data.items():
+        if device.device_type == "SP01":
+            for suffix in (
+                "volume",
+                "alarm_delay",
+                "washer_state",
+                "peak_power",
+                "active_alerts",
+                "completion_alarm",
+            ):
+                entity_id = er.async_get(hass).async_get_entity_id(
+                    "binary_sensor" if suffix == "completion_alarm" else "sensor",
+                    DOMAIN,
+                    f"{sn}_{suffix}",
+                )
+                if entity_id:
+                    er.async_get(hass).async_remove(entity_id)
 
     add_new_entities()
     entry.async_on_unload(coordinator.async_add_listener(add_new_entities))
@@ -121,7 +145,61 @@ class YomiSmartBaseSensor(
         return self.coordinator.last_update_success and self.device is not None
 
 
+class YomiSmartPumpStateSensor(YomiSmartBaseSensor):
+    """Current water-pump operating state."""
+
+    _attr_device_class = SensorDeviceClass.ENUM
+    _attr_options = PUMP_STATES
+
+    def __init__(self, coordinator: YomiSmartUpdateCoordinator, device: YomiSmartDevice) -> None:
+        super().__init__(coordinator, device, "pump_state", "Pump state")
+
+    @property
+    @override
+    def available(self) -> bool:
+        return (
+            super().available
+            and self.device is not None
+            and self.device.state.get("online") is True
+            and str(self.device.state.get("pumpState", "")).upper()
+            in {"IDLE", "RUNNING", "STARTING", "STOPPING"}
+        )
+
+    @property
+    @override
+    def native_value(self) -> str | None:
+        value = self.device.state.get("pumpState") if self.device else None
+        if isinstance(value, str) and value.upper() in {"STARTING", "STOPPING"}:
+            return "running"
+        return value.lower() if isinstance(value, str) and value.lower() in PUMP_STATES else None
+
+
+class YomiSmartPumpAlertsSensor(YomiSmartBaseSensor):
+    """Number of active alerts from the server snapshot."""
+
+    def __init__(self, coordinator: YomiSmartUpdateCoordinator, device: YomiSmartDevice) -> None:
+        super().__init__(coordinator, device, "active_alerts", "Active alerts")
+
+    @property
+    @override
+    def available(self) -> bool:
+        return super().available and self.device is not None and self.device.state.get("online") is True and isinstance(self.device.state.get("activeAlarmCodes"), list)
+
+    @property
+    @override
+    def native_value(self) -> int | None:
+        codes = self.device.state.get("activeAlarmCodes") if self.device else None
+        return len(codes) if isinstance(codes, list) else None
+
+    @property
+    @override
+    def extra_state_attributes(self) -> dict[str, Any]:
+        codes = self.device.state.get("activeAlarmCodes") if self.device else None
+        return {"codes": codes if isinstance(codes, list) else []}
+
+
 class YomiSmartWasherStateSensor(YomiSmartBaseSensor):
+    """Current washer state."""
     """Current washer state."""
 
     _attr_device_class = SensorDeviceClass.ENUM
@@ -211,6 +289,12 @@ class YomiSmartPowerSensor(YomiSmartValueSensor):
     ) -> None:
         super().__init__(coordinator, device, suffix, name, field_name, UnitOfPower.WATT)
         self._field_name = field_name
+        self._pump_device = device.device_type == "SP01"
+
+    @property
+    @override
+    def available(self) -> bool:
+        return super().available and (not self._pump_device or (self.device is not None and self.device.state.get("online") is True))
 
     @property
     @override

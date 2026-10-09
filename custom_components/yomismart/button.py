@@ -25,7 +25,7 @@ async def async_setup_entry(
         entities = [
             YomiSmartCancelAlarmButton(coordinator, coordinator.data[sn])
             for sn in new_sns
-            if coordinator.data[sn].device_type in {"washing_machine", "power_cut"}
+            if coordinator.data[sn].device_type in {"washing_machine", "power_cut", "SP01"}
             and coordinator.data[sn].permissions.get("alarmControl", False)
         ]
         known_sns.update(new_sns)
