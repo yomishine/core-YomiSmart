@@ -9,7 +9,6 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
-from homeassistant.helpers import device_registry as dr, entity_registry as er
 
 from .api import (
     YomiSmartAPI,
@@ -18,6 +17,8 @@ from .api import (
     YomiSmartDevice,
 )
 from .const import DEFAULT_POLL_INTERVAL, DOMAIN, REQUEST_TIMEOUT
+from .device_names import sync_device_names
+from .device_cleanup import reconcile_devices
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -43,6 +44,7 @@ class YomiSmartUpdateCoordinator(
             update_interval=timedelta(seconds=DEFAULT_POLL_INTERVAL),
         )
         self.api_client = api_client
+        self._entry_id = config_entry.entry_id
 
     @override
     async def _async_update_data(self) -> dict[str, YomiSmartDevice]:
@@ -66,10 +68,8 @@ class YomiSmartUpdateCoordinator(
                     f"Error communicating with YomiSmart: {err}"
                 ) from err
         else:
-            previous_sns = set(self.data or {})
-            removed_sns = previous_sns - set(devices)
-            if removed_sns:
-                self._remove_devices(removed_sns)
+            sync_device_names(self.hass, devices, self._entry_id)
+            reconcile_devices(self.hass, self._entry_id, set(devices))
         try:
             async with asyncio.timeout(REQUEST_TIMEOUT):
                 return await self.api_client.refresh_local_state(devices)
@@ -77,36 +77,3 @@ class YomiSmartUpdateCoordinator(
             raise ConfigEntryAuthFailed from err
         except YomiSmartApiError as err:
             raise UpdateFailed(f"Error communicating with YomiSmart: {err}") from err
-
-    def _remove_devices(self, removed_sns: set[str]) -> None:
-        """Remove entities and device registry entries no longer authorized."""
-        entity_registry = er.async_get(self.hass)
-        device_registry = dr.async_get(self.hass)
-        for sn in removed_sns:
-            for platform, suffixes in (
-                (
-                    "sensor",
-                    (
-                        "washer_state",
-                        "pump_state",
-                        "active_alerts",
-                        "volume",
-                        "alarm_delay",
-                        "current_power",
-                        "peak_power",
-                    ),
-                ),
-                ("binary_sensor", ("completion_alarm", "connectivity", "pump_running", "pump_alert")),
-                ("sensor", ("power_status",)),
-                ("switch", ("status_light",)),
-                ("button", ("cancel_alarm",)),
-            ):
-                for suffix in suffixes:
-                    entity_id = entity_registry.async_get_entity_id(
-                        platform, DOMAIN, f"{sn}_{suffix}"
-                    )
-                    if entity_id:
-                        entity_registry.async_remove(entity_id)
-            device = device_registry.async_get_device(identifiers={(DOMAIN, sn)})
-            if device:
-                device_registry.async_remove_device(device.id)

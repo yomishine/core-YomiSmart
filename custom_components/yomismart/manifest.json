@@ -1,7 +1,7 @@
 {
   "domain": "yomismart",
   "name": "YomiSmart",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "codeowners": [],
   "config_flow": true,
   "documentation": "https://www.yomishine.com",

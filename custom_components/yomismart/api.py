@@ -11,6 +11,7 @@ from typing import Any, Callable
 from aiohttp import ClientError, ClientSession, ClientTimeout
 
 from .const import API_BASE_URL
+from .client_headers import client_headers
 
 
 _LOGGER = logging.getLogger(__name__)
@@ -76,6 +77,7 @@ class YomiSmartAPI:
         try:
             async with session.post(
                 f"{API_BASE_URL}/auth/home-assistant/token",
+                headers=client_headers(),
                 json={"authCode": normalized_code},
             ) as response:
                 if response.status in (400, 401, 404):
@@ -98,7 +100,9 @@ class YomiSmartAPI:
                         type(err).__name__,
                     )
                     raise YomiSmartApiError("Invalid token response") from err
-                return cls._normalize_token_response(payload)
+                return cls._normalize_token_response(
+                    payload, auth_error=YomiSmartInvalidCode
+                )
         except ClientError as err:
             _LOGGER.warning(
                 "YomiSmart token request failed: error_type=%s message=%s",
@@ -123,10 +127,23 @@ class YomiSmartAPI:
 
     async def devices(self) -> dict[str, YomiSmartDevice]:
         payload = await self._request("GET", "/app/devices")
-        values = payload.get("data", payload)
+        if isinstance(payload, dict) and payload.get("code") not in (None, 200):
+            if payload.get("code") in (401, 403):
+                raise YomiSmartAuthError("Device list authorization failed")
+            raise YomiSmartApiError("Device list request failed")
+        values = payload.get("data", payload) if isinstance(payload, dict) else payload
         if isinstance(values, dict):
-            values = values.get("devices", [])
-        devices = [YomiSmartDevice.from_json(item) for item in (values or [])]
+            values = values.get("devices")
+        if not isinstance(values, list) or any(
+            not isinstance(item, dict)
+            or not isinstance(item.get("sn"), str)
+            or not item["sn"].strip()
+            or not isinstance(item.get("deviceType"), str)
+            or not item["deviceType"].strip()
+            for item in values
+        ):
+            raise YomiSmartApiError("Invalid device list response")
+        devices = [YomiSmartDevice.from_json(item) for item in values]
         result = {
             device.sn: device
             for device in devices
@@ -237,7 +254,7 @@ class YomiSmartAPI:
         try:
             async with self._session.get(
                 f"http://{address}/info",
-                headers={"Connection": "close"},
+                headers={**client_headers(), "Connection": "close"},
                 timeout=ClientTimeout(total=5),
             ) as response:
                 if response.status != 200:
@@ -265,7 +282,7 @@ class YomiSmartAPI:
         try:
             async with self._session.post(
                 f"http://{address}/alarm/cancel",
-                headers={"Connection": "close"},
+                headers={**client_headers(), "Connection": "close"},
                 timeout=ClientTimeout(total=5),
             ) as response:
                 if response.status != 200:
@@ -296,7 +313,7 @@ class YomiSmartAPI:
         try:
             async with self._session.get(
                 f"http://{address}/info",
-                headers={"Connection": "close"},
+                headers={**client_headers(), "Connection": "close"},
                 timeout=ClientTimeout(total=5),
             ) as response:
                 if response.status != 200:
@@ -318,7 +335,7 @@ class YomiSmartAPI:
         try:
             async with self._session.get(
                 f"http://{address}/info",
-                headers={"Connection": "close"},
+                headers={**client_headers(), "Connection": "close"},
                 timeout=ClientTimeout(total=5),
             ) as response:
                 if response.status != 200:
@@ -344,7 +361,7 @@ class YomiSmartAPI:
         try:
             async with self._session.get(
                 f"http://{address}/info",
-                headers={"Connection": "close"},
+                headers={**client_headers(), "Connection": "close"},
                 timeout=ClientTimeout(total=5),
             ) as response:
                 if response.status != 200:
@@ -465,6 +482,7 @@ class YomiSmartAPI:
         try:
             async with self._session.post(
                 f"{API_BASE_URL}/auth/home-assistant/token",
+                headers=client_headers(),
                 json={
                     "grantType": "refresh_token",
                     "refreshToken": self.refresh_token,
@@ -482,8 +500,23 @@ class YomiSmartAPI:
             self._token_updated(token)
 
     @staticmethod
-    def _normalize_token_response(payload: Any) -> dict[str, Any]:
-        """Accept both current and historical YomiSmart token field names."""
+    def _normalize_token_response(
+        payload: Any,
+        *,
+        auth_error: type[YomiSmartApiError] = YomiSmartAuthError,
+    ) -> dict[str, Any]:
+        """Check business errors before accepting current or historical token fields."""
+        if isinstance(payload, dict) and "code" in payload:
+            code = str(payload["code"])
+            if code != "200":
+                invalid_codes = {"400", "401"}
+                if auth_error is YomiSmartInvalidCode:
+                    invalid_codes.add("404")
+                if code in invalid_codes:
+                    raise auth_error("Authorization rejected")
+                # Do not log messages or response bodies containing credentials.
+                safe_code = code if code.isdecimal() and len(code) <= 3 else "unknown"
+                raise YomiSmartApiError(f"Token endpoint business error: {safe_code}")
         top_level_keys = (
             sorted(str(key) for key in payload) if isinstance(payload, dict) else []
         )
@@ -530,7 +563,7 @@ class YomiSmartAPI:
         allow_refresh: bool = True,
         json: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
-        headers = {"Authorization": f"Bearer {self.access_token}"}
+        headers = {**client_headers(), "Authorization": f"Bearer {self.access_token}"}
         try:
             async with self._session.request(
                 method, f"{API_BASE_URL}{path}", headers=headers, json=json

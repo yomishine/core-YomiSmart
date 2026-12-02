@@ -1,13 +1,14 @@
 {
   "config": {
     "abort": {
-      "already_configured": "[%key:common::config_flow::abort::already_configured_account%]",
-      "wrong_account": "The authorization code belongs to a different YomiSmart account."
+      "already_configured": "This YomiSmart account is already configured.",
+      "wrong_account": "The authorization code belongs to a different YomiSmart account.",
+      "reauth_successful": "Authorization updated successfully. Your existing YomiSmart integration will reload."
     },
     "error": {
-      "cannot_connect": "[%key:common::config_flow::error::cannot_connect%]",
-      "invalid_auth": "[%key:common::config_flow::error::invalid_auth%]",
-      "unknown": "[%key:common::config_flow::error::unknown%]"
+      "cannot_connect": "Unable to connect to YomiSmart. Please try again.",
+      "invalid_auth": "The authorization code is invalid or expired. Generate a new code in the YomiSmart app.",
+      "unknown": "An unexpected error occurred. Please try again."
     },
     "step": {
       "init": {
@@ -21,21 +22,29 @@
           "code": "Authorization code (xxx-xxx)"
         },
         "description": "YomiSmart needs a new authorization code.",
-        "title": "[%key:common::config_flow::title::reauth%]"
+        "title": "Reauthorize YomiSmart"
       }
     }
   },
   "entity": {
     "binary_sensor": {
-      "pump_running": {"name": "Pump running"},
-      "pump_alert": {"name": "Pump alert"},
+      "pump_running": {
+        "name": "Pump running"
+      },
+      "pump_alert": {
+        "name": "Pump alert"
+      },
       "wash_cycle": {
         "name": "Washer state"
       }
     },
     "sensor": {
-      "pump_state": {"name": "Pump state"},
-      "active_alerts": {"name": "Active alerts"}
+      "pump_state": {
+        "name": "Pump state"
+      },
+      "active_alerts": {
+        "name": "Active alerts"
+      }
     }
   }
 }

@@ -43,17 +43,20 @@ class YomiSmartConfigFlow(ConfigFlow, domain=DOMAIN):
             errors = {"base": "cannot_connect"}
         else:
             account_id = str(token["account_id"])
-            await self.async_set_unique_id(account_id)
-            self._abort_if_unique_id_configured()
-            return self.async_create_entry(
-                title="YomiSmart",
-                data={
-                    CONF_ACCESS_TOKEN: token["access_token"],
-                    CONF_REFRESH_TOKEN: token["refresh_token"],
-                    CONF_EXPIRES_AT: int(time.time()) + int(token["expires_in"]),
-                    CONF_ACCOUNT_ID: account_id,
-                },
-            )
+            entry = await self.async_set_unique_id(account_id)
+            data = {
+                CONF_ACCESS_TOKEN: token["access_token"],
+                CONF_REFRESH_TOKEN: token["refresh_token"],
+                CONF_EXPIRES_AT: int(time.time()) + int(token["expires_in"]),
+                CONF_ACCOUNT_ID: account_id,
+            }
+            if entry is not None:
+                # Exchanging a new code replaces the server-side credentials.
+                # Keep them on the existing entry instead of discarding them.
+                return self.async_update_reload_and_abort(
+                    entry, data_updates=data, reason="reauth_successful"
+                )
+            return self.async_create_entry(title="YomiSmart", data=data)
 
         return self.async_show_form(
             step_id="init", data_schema=CONFIG_SCHEMA, errors=errors
