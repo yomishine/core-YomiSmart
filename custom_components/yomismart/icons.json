@@ -1,0 +1,18 @@
+{
+  "integration": {
+    "default": "mdi:home"
+  },
+  "entity": {
+    "binary_sensor": {
+      "pump_running": {"default": "mdi:water-pump"},
+      "pump_alert": {"default": "mdi:alert-circle-outline", "state": {"on": "mdi:alert-circle"}},
+      "washer_state": {
+        "default": "mdi:washing-machine",
+        "state": {
+          "off": "mdi:washing-machine-off",
+          "on": "mdi:washing-machine"
+        }
+      }
+    }
+  }
+}

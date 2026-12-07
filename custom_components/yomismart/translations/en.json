@@ -1,0 +1,36 @@
+{
+  "config": {
+    "abort": {
+      "already_configured": "This YomiSmart account is already configured.",
+      "wrong_account": "The authorization code belongs to a different YomiSmart account.",
+      "reauth_successful": "Authorization updated successfully. Your existing YomiSmart integration will reload."
+    },
+    "error": {
+      "cannot_connect": "Unable to connect to YomiSmart. Please try again.",
+      "invalid_auth": "The authorization code is invalid or expired. Generate a new code in the YomiSmart app.",
+      "unknown": "An unexpected error occurred. Please try again."
+    },
+    "step": {
+      "init": {
+        "data": {
+          "code": "Authorization code (xxx-xxx)"
+        },
+        "description": "Enter the one-time authorization code shown in the YomiSmart app."
+      },
+      "reauth_confirm": {
+        "data": {
+          "code": "Authorization code (xxx-xxx)"
+        },
+        "description": "YomiSmart needs a new authorization code.",
+        "title": "Reauthorize YomiSmart"
+      }
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "wash_cycle": {
+        "name": "Washer state"
+      }
+    }
+  }
+}
